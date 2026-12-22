@@ -186,6 +186,12 @@ export async function fetchDay(day: string, signal?: AbortSignal): Promise<Match
   return [...all.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Partidos de una liga en un mes ("2026-12"). */
+export async function fetchMonth(slug: string, month: string, signal?: AbortSignal): Promise<Match[]> {
+  const j = await get(`/site/v2/sports/soccer/${slug}/scoreboard`, { dates: month.replace('-', ''), limit: '400' }, signal);
+  return ((j.events ?? []) as Raw[]).map(parseMatch).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export const fetchDetail = async (id: string, signal?: AbortSignal) =>
   parseDetail(await get('/site/v2/sports/soccer/all/summary', { event: id }, signal));
 const season = (year?: number): Record<string, string> => (year ? { season: String(year) } : {});

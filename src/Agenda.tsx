@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { addDays, dayKey, fetchDay, type Match } from './espn';
-import { LEAGUES } from './leagues';
+import { LEAGUES, leagueById } from './leagues';
 import { useSettings } from './settings';
 import { Crest, State, statusText, Tabs } from './ui';
 
@@ -16,7 +16,7 @@ export function groupByLeague(matches: Match[]) {
   return [...groups.entries()].sort(([a], [b]) => (order.get(a) ?? 999) - (order.get(b) ?? 999));
 }
 
-function Row({ m, platform }: { m: Match; platform?: string }) {
+export function Row({ m, platform }: { m: Match; platform?: string }) {
   const tv = platform || (m.tvUS.length ? `${m.tvUS.slice(0, 2).join(', ')} (EE. UU.)` : '');
   return (
     <a className="match" href={`#/partido/${m.id}`}>
@@ -36,7 +36,7 @@ function Row({ m, platform }: { m: Match; platform?: string }) {
 
 export function Agenda({ day }: { day: string }) {
   const { followed, platforms } = useSettings();
-  const [scope, setScope] = useState<'mine' | 'live' | 'all'>('mine');
+  const [scope, setScope] = useState<'mine' | 'live' | 'all'>('all');
   const today = dayKey(new Date());
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['day', day],
@@ -62,17 +62,17 @@ export function Agenda({ day }: { day: string }) {
         })}
       </nav>
       <Tabs label="Filtrar partidos" value={scope} onChange={setScope}
-        options={[['mine', 'Mis ligas'], ['live', `En vivo${live ? ` ${live}` : ''}`], ['all', 'Todos']]} />
+        options={[['all', 'Todos'], ['live', `En vivo${live ? ` ${live}` : ''}`], ['mine', 'Mis ligas']]} />
       {isPending ? <State>Cargando partidos…</State>
         : isError && !data ? <State onRetry={() => refetch()}>No se pudieron cargar los partidos. Revisa tu conexión.</State>
         : !shown.length ? <State>{scope === 'mine' && data.length
           ? `No hay partidos de tus ligas este día. En "Todos" hay ${data.length}.`
           : 'No hay partidos para mostrar.'}</State>
         : groupByLeague(shown).map(([id, ms]) => {
-          const league = LEAGUES.find((l) => l.id === id);
+          const league = leagueById.get(id);
           return (
             <section key={id} className="group">
-              <h2>{league ? <a href={`#/liga/${league.slug}`}>{league.name}</a> : ms[0].leagueName}</h2>
+              <h2>{league ? <a href={`#/liga/${league.slug}`}>{league.name}</a> : ms[0].leagueName}{league && <small> {league.region}</small>}</h2>
               <div className="list">{ms.map((m) => <Row key={m.id} m={m} platform={platforms[id]} />)}</div>
             </section>
           );

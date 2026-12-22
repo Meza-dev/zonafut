@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { FEATURED, LEAGUES, searchLeagues } from './leagues';
 import { addDays, dayKey, fetchDay, parseEvents, parseLeaders, parseMatch, parseStandings, parseStats } from './espn';
 
 const event = (over: object = {}, type: object = {}) => ({
@@ -56,4 +57,10 @@ test('fetchDay pide días vecinos, quita duplicados y filtra por fecha local', a
   const r = await fetchDay(dayKey(new Date('2026-12-20T14:00Z')));
   expect(urls).toHaveLength(3);
   expect(r.map((m) => m.id)).toEqual(['1']);
+});
+test('catálogo: principales primero, sin repetidos y búsqueda sin tildes por país', () => {
+  expect(new Set(LEAGUES.map((l) => l.id)).size).toBe(LEAGUES.length);
+  expect(LEAGUES.slice(0, FEATURED.length)).toEqual(FEATURED);
+  expect(searchLeagues('peru').map((l) => l.slug)).toContain('per.1');
+  expect(searchLeagues('liga españa').map((l) => l.slug)).toContain('esp.1');
 });

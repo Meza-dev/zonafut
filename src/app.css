@@ -85,3 +85,10 @@ tbody tr{border-top:1px solid var(--jl-border)}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--jl-accent);flex:none}
 .state{padding:var(--jl-space-12) var(--jl-space-4);text-align:center;color:var(--jl-text-muted);display:grid;justify-items:center;gap:var(--jl-space-4)}
 @media(max-width:480px){.wide{display:none}}
+.search{width:100%}
+.month{display:flex;align-items:center;justify-content:space-between}
+.month strong::first-letter{text-transform:uppercase}
+.day{color:var(--jl-text-muted);font-size:var(--jl-font-size-sm);font-weight:400}
+.tabs{overflow-x:auto}
+.tabs button{flex:none}
+@media(max-width:480px){.tabs button{padding:0 11px}}

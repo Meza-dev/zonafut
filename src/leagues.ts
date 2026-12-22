@@ -1,24 +1,28 @@
-export type League = { id: string; slug: string; name: string };
-export const LEAGUES: League[] = [
-  { id: '775', slug: 'uefa.champions', name: 'Champions League' },
-  { id: '783', slug: 'conmebol.libertadores', name: 'Copa Libertadores' },
-  { id: '700', slug: 'eng.1', name: 'Premier League' },
-  { id: '740', slug: 'esp.1', name: 'LaLiga' },
-  { id: '730', slug: 'ita.1', name: 'Serie A (Italia)' },
-  { id: '720', slug: 'ger.1', name: 'Bundesliga' },
-  { id: '710', slug: 'fra.1', name: 'Ligue 1' },
-  { id: '776', slug: 'uefa.europa', name: 'Europa League' },
-  { id: '5454', slug: 'conmebol.sudamericana', name: 'Copa Sudamericana' },
-  { id: '745', slug: 'arg.1', name: 'Liga Profesional Argentina' },
-  { id: '8107', slug: 'arg.copa', name: 'Copa Argentina' },
-  { id: '630', slug: 'bra.1', name: 'Brasileirão' },
-  { id: '760', slug: 'mex.1', name: 'Liga MX' },
-  { id: '650', slug: 'col.1', name: 'Primera A Colombia' },
-  { id: '640', slug: 'chi.1', name: 'Primera División Chile' },
-  { id: '670', slug: 'per.1', name: 'Liga 1 Perú' },
-  { id: '680', slug: 'uru.1', name: 'Liga Uruguaya' },
-  { id: '660', slug: 'ecu.1', name: 'LigaPro Ecuador' },
-  { id: '715', slug: 'por.1', name: 'Liga Portugal' },
-  { id: '770', slug: 'usa.1', name: 'MLS' },
+import catalog from './catalog.json';
+
+export type League = { id: string; slug: string; name: string; region: string };
+
+/** Principales, en el orden en que aparecen primero en la app. */
+const FEATURED_SLUGS = [
+  'uefa.champions', 'conmebol.libertadores', 'arg.1', 'esp.1', 'bra.1', 'eng.1', 'ita.1', 'ger.1', 'fra.1',
+  'uefa.europa', 'conmebol.sudamericana', 'arg.copa', 'esp.copa_del_rey', 'bra.copa_do_brazil', 'eng.fa',
+  'mex.1', 'col.1', 'chi.1', 'uru.1', 'per.1', 'ecu.1', 'par.1', 'bol.1', 'ven.1', 'por.1', 'ned.1', 'usa.1',
+  'fifa.world', 'fifa.worldq.conmebol', 'conmebol.america', 'uefa.euro', 'uefa.nations', 'fifa.friendly',
 ];
+const all: League[] = catalog;
+export const FEATURED = FEATURED_SLUGS.map((s) => all.find((l) => l.slug === s)!);
+export const LEAGUES: League[] = [...FEATURED, ...all.filter((l) => !FEATURED_SLUGS.includes(l.slug))];
 export const leagueById = new Map(LEAGUES.map((l) => [l.id, l]));
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export function searchLeagues(text: string): League[] {
+  const words = plain(text).split(/\s+/).filter(Boolean);
+  return LEAGUES.filter((l) => words.every((w) => plain(`${l.name} ${l.region}`).includes(w)));
+}
+
+const WIDE = ['Mundo', 'Sudamérica', 'Europa', 'Norte y Centroamérica', 'África', 'Asia'];
+export function groupByRegion(leagues: League[]): (readonly [string, League[]])[] {
+  const regions = [...new Set(leagues.map((l) => l.region))].sort((a, b) =>
+    (WIDE.includes(a) ? WIDE.indexOf(a) : 99) - (WIDE.includes(b) ? WIDE.indexOf(b) : 99) || a.localeCompare(b, 'es'));
+  return regions.map((r) => [r, leagues.filter((l) => l.region === r)] as const);
+}
