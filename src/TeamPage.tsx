@@ -84,7 +84,6 @@ export function TeamPage({ id }: { id: string }) {
       <div className="body">
         {row && <section><div className="bigs"><Big value={row.wins} label="Ganados" /><Big value={row.draws} label="Empatados" /><Big value={row.losses} label="Perdidos" /><Big value={row.diff} label="Diferencia" /></div></section>}
         {t.next[0] && <NextMatch m={t.next[0]} />}
-        <NewsSection team={t} />
         <section><Head title={`Historia en ${league?.name ?? 'su liga'}`}>{!!past25.length && !history.data?.missing && past25.every((r) => r.groups === 1) && <small>{past25.filter((r) => r.row.rank === 1).length} veces primero desde {past25[0].year}</small>}</Head>
           {history.data ? <><History rows={past25} league={league?.name ?? 'su liga'} />
             {history.data.missing > 0 && <p className="muted">{history.data.missing === 1 ? 'No se pudo cargar 1 temporada.' : `No se pudieron cargar ${history.data.missing} temporadas.`} <button type="button" className="link" onClick={() => history.refetch()}>Reintentar</button></p>}</> : <p className="muted">{history.isError ? 'No se pudo cargar la historia.' : table.isSuccess && seasons.length < 2 ? 'La fuente no tiene temporadas anteriores.' : 'Cargando…'}</p>}</section>
@@ -105,6 +104,7 @@ export function TeamPage({ id }: { id: string }) {
           {!best.length ? <p className="muted">{squad.isPending && slug ? 'Cargando…' : 'La fuente no tiene el plantel.'}</p>
             : <table><thead><tr><th scope="col" className="left">Jugador</th><th scope="col">Goles</th><th scope="col">Asist.</th></tr></thead>
               <tbody>{best.slice(0, allSquad ? undefined : 5).map((p) => <tr key={p.id}><th scope="row" className="left"><a href={`#/jugador/${id}/${p.id}`}>{p.name}<small>{p.position}</small></a></th><td><b>{p.stats.totalGoals ?? '–'}</b></td><td>{p.stats.goalAssists ?? '–'}</td></tr>)}</tbody></table>}</section>
+        <NewsSection team={t} />
       </div>
     </div>
   );
