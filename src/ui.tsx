@@ -64,6 +64,7 @@ export function Tabs<T extends string>({ label, value, options, onChange }:
   );
 }
 
+export const Zones = ({ items }: { items: Map<string, string> }) => items.size > 0 && <p className="zones">{[...items].map(([text, kind]) => <span key={text} className={`zone-${kind}`}>{text}</span>)}</p>;
 export const Head = ({ title, children }: { title: string; children?: ReactNode }) => <div className="head"><h2>{title}</h2>{children}</div>;
 export const BackBar = ({ href, text, children }: { href: string; text: string; children?: ReactNode }) => (
   <div className="back"><a href={href} onClick={(e) => {

@@ -15,6 +15,7 @@ npm run build    # sitio estático en dist/
 - **Ligas:** `src/catalog.json` tiene las 220 competiciones de ESPN; las principales y su orden están en `src/leagues.ts`.
 - **Entre temporadas:** la fuente ya anuncia la siguiente y algunas listas llegan vacías si no se pide el año; `fetchTeam` y `parseStandings` lo resuelven.
 - **Sin conexión:** `src/offline.ts` guarda cada respuesta con su hora y la app avisa cuando muestra una copia vieja. Las temporadas terminadas se piden una sola vez.
+- **Tabla anual y promedios de Argentina** (`argentina.ts`): ESPN no los da, se calculan con las tablas de cada torneo. Las reglas y los lugares en copas son los de 2026; revisarlas cuando salga el reglamento 2027.
 - **Noticias:** de ESPN, tres por club y por jugador. Ahí sí se usa `lang=es`. Si no tiene de un club manda generales de otros, por eso se filtran por etiqueta; por jugador no hay, se buscan entre las de su club.
 - **Navegación:** `src/nav.ts` conserva el lugar y las pestañas al volver atrás.
 - **Mapa de remates:** no todas las ligas traen la ubicación (Bolivia, por ejemplo); en esas no aparece.

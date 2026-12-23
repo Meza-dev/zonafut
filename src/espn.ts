@@ -270,6 +270,23 @@ export const fetchDetail = async (id: string, signal?: AbortSignal) =>
 const season = (year?: number): Record<string, string> => (year ? { season: String(year) } : {});
 export const fetchStandings = async (slug: string, year?: number, signal?: AbortSignal, fresh = 0) =>
   parseStandings(await get(`/v2/sports/soccer/${slug}/standings`, season(year), signal, { fresh }));
+/** Tabla de una fase (`type`) de la temporada; vacía si todavía no empezó. */
+export async function fetchStage(slug: string, year: number, type: number, signal?: AbortSignal, fresh = 0): Promise<TableRow[]> {
+  const j = await get(`/v2/sports/soccer/${slug}/standings`, { season: String(year), seasontype: String(type) }, signal, { fresh });
+  // Que no se cuele otra fase: se sumaría dos veces.
+  const own = ((j.children ?? []) as Raw[]).filter((g) => g.standings?.season === year && g.standings?.seasonType === type);
+  return parseStandings({ ...j, children: own, standings: undefined }).groups.flatMap((g) => g.rows);
+}
+export type Final = { winner: string; loser: string } | null;
+/** Resultado de una final a partido único; null si no se jugó. */
+export async function fetchFinal(slug: string, year: number, type: number, signal?: AbortSignal): Promise<Final> {
+  const list = await get(`/leagues/${slug}/seasons/${year}/types/${type}/events`, {}, signal, { base: CORE, fresh: 3600_000 });
+  const id = list.count === 1 && /events\/(\d+)/.exec(list.items?.[0]?.$ref ?? '')?.[1];
+  if (!id) return null;
+  const sides: Raw[] = (await get(`/leagues/${slug}/events/${id}`, {}, signal, { base: CORE, fresh: 10 * 60_000 })).competitions?.[0]?.competitors ?? [];
+  const winner = sides.find((c) => c.winner === true), loser = sides.find((c) => c !== winner);
+  return winner && loser ? { winner: String(winner.id), loser: String(loser.id) } : null;
+}
 export const fetchLeaders = async (slug: string, year?: number, signal?: AbortSignal) => {
   const j = await get(`/site/v2/sports/soccer/${slug}/statistics`, season(year), signal);
   return { goals: parseLeaders(j, 'goalsLeaders'), assists: parseLeaders(j, 'assistsLeaders') };

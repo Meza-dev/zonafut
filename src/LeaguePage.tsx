@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@tessera-system/tessera';
+import { ArgentinaTables } from './ArgentinaTables';
 import { dayKey, fetchLeaders, fetchMonth, type Leader, type Match, type Standings } from './espn';
 import { LEAGUES } from './leagues';
 import { useKept, useTitle } from './nav';
 import { pollEvery, standingsQuery } from './queries';
 import { toggleLeague, useSettings } from './settings';
-import { BackBar, Crest, Head, Row, Star, State, Tabs } from './ui';
+import { BackBar, Crest, Head, Row, Star, State, Tabs, Zones } from './ui';
 
 const shiftMonth = (month: string, n: number) => {
   const [y, m] = month.split('-').map(Number);
@@ -79,21 +80,21 @@ function Tables({ data }: { data: Standings }) {
                 <th scope="row" className="left"><a className="cell-team" href={`#/equipo/${r.id}`}><Crest side={r} size={22} />{r.name}</a></th>
                 <td>{r.played}</td><td className="wide">{r.wins}</td><td className="wide">{r.draws}</td><td className="wide">{r.losses}</td><td>{r.diff}</td><td><b>{r.points}</b></td></tr>); })}</tbody></table>
         </div>))}
-      {zones.size > 0 && <p className="zones">{[...zones].map(([text, kind]) => <span key={text} className={`zone-${kind}`}>{text}</span>)}</p>}
+      <Zones items={zones} />
     </section>
   );
 }
 
 export function LeaguePage({ slug }: { slug: string }) {
   const [year, setYear] = useKept<number | undefined>('year', undefined);
-  const [tab, setTab] = useKept<'summary' | 'fixtures' | 'leaders'>('tab', 'summary');
+  const [tab, setTab] = useKept<'summary' | 'fixtures' | 'tables' | 'leaders'>('tab', 'summary');
   const { followed } = useSettings();
   const league = LEAGUES.find((l) => l.slug === slug);
   useTitle(league?.name);
   const table = useQuery({ ...standingsQuery(slug, year), placeholderData: (prev) => prev });
   const leaders = useQuery({
     queryKey: ['leaders', slug, year], queryFn: ({ signal }) => fetchLeaders(slug, year, signal),
-    staleTime: 30 * 60_000, enabled: tab !== 'fixtures', placeholderData: (prev) => prev,
+    staleTime: 30 * 60_000, enabled: tab === 'summary' || tab === 'leaders', placeholderData: (prev) => prev,
   });
   const top = leaders.data;
   const loading = <p className="muted" role="status">Cargando…</p>;
@@ -107,7 +108,7 @@ export function LeaguePage({ slug }: { slug: string }) {
             {table.data.seasons.map((s) => <option key={s.year} value={s.year}>{s.label}</option>)}
           </select>)}
       </header>
-      <Tabs label="Datos de la liga" value={tab} onChange={setTab} options={[['summary', 'Resumen'], ['fixtures', 'Partidos'], ['leaders', 'Goleadores']]} />
+      <Tabs label="Datos de la liga" value={tab} onChange={setTab} options={[['summary', 'Resumen'], ['fixtures', 'Partidos'], ...(slug === 'arg.1' ? [['tables', 'Tablas'] as ['tables', string]] : []), ['leaders', 'Goleadores']]} />
       <div className="body" aria-busy={tab !== 'fixtures' && (table.isPlaceholderData || leaders.isPlaceholderData)}>
         {tab === 'fixtures' && <Fixtures slug={slug} />}
         {tab === 'summary' && <>
@@ -115,6 +116,7 @@ export function LeaguePage({ slug }: { slug: string }) {
             {top ? <Leaders rows={top.goals.slice(0, 5)} /> : leaders.isError ? failed(() => leaders.refetch()) : loading}</section>
           {table.data ? <Tables data={table.data} /> : table.isError ? failed(() => table.refetch()) : loading}
         </>}
+        {tab === 'tables' && (table.data ? <ArgentinaTables year={year ?? table.data.year} /> : table.isError ? failed(() => table.refetch()) : loading)}
         {tab === 'leaders' && (top ? <><section><Head title="Goles" /><Leaders rows={top.goals} /></section><section><Head title="Asistencias" /><Leaders rows={top.assists} /></section></>
           : leaders.isError ? failed(() => leaders.refetch()) : loading)}
       </div>
