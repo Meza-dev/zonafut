@@ -4,6 +4,7 @@ import { fetchSearch, type SquadPlayer } from './espn';
 import { LEAGUES } from './leagues';
 import { squadQuery, standingsQuery, teamQuery } from './queries';
 import { useKept, useTitle } from './nav';
+import { NewsSection } from './NewsSection';
 import { movePlayer, togglePlayer, useSettings } from './settings';
 import { clubStyle } from './TeamPage';
 import { BackBar, Head, Star, State } from './ui';
@@ -55,6 +56,7 @@ export function PlayerPage({ team: teamId, id }: { team: string; id: string }) {
             : <div className="bigs bigs--3">{([['appearances', 'Partidos'], ...(keeper ? [['saves', 'Atajadas'], ['goalsConceded', 'Goles recibidos']] : [['totalGoals', 'Goles'], ['goalAssists', 'Asistencias']])] as [string, string][]).map(([key, label]) =>
               <div className="big" key={key}><b>{n(s, key)}</b><span>{label}</span></div>)}</div>}
         </section>
+        <NewsSection team={t} player={p} />
         {s && !keeper && shots > 0 && <section><Head title="De remate a gol" />
           <p className="muted">{scored ? `Un gol cada ${(shots / scored).toLocaleString('es', { maximumFractionDigits: 1 })} remates.` : `${shots} remates y todavía ningún gol.`}</p>
           <div className="funnel">{([['Remates', shots], ['Al arco', n(s, 'shotsOnTarget')], ['Goles', scored]] as const).map(([label, v]) => <div key={label}><span>{label}</span><i aria-hidden="true"><u style={{ width: `${(v / shots) * 100}%` }} /></i><b>{v}</b></div>)}</div></section>}

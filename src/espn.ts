@@ -32,6 +32,7 @@ export type TeamInfo = { id: string; name: string; logo?: string; color?: string
 export type Team = TeamInfo & { slug: string; year?: number; past: Match[]; next: Match[] };
 export type SquadPlayer = { id: string; name: string; jersey: string; position: string; country: string; age?: number; stats: Record<string, number> };
 export type SeasonResult = { year: number; label: string; group: string; groups: number; row: TableRow };
+export type Article = { id: string; title: string; text: string; date: string; href: string; language: 'es' | 'en'; athletes: string[] };
 export type Found = { teams: (TeamInfo & { slug: string })[]; players: { id: string; name: string; team: TeamInfo & { slug: string } }[] };
 
 type Options = { base?: string; fresh?: number };
@@ -347,6 +348,19 @@ export async function fetchNextDate(slug: string, signal?: AbortSignal): Promise
   const id = /events\/(\d+)/.exec(list.items?.[0]?.$ref ?? '')?.[1];
   return id ? (await get(`/leagues/${slug}/events/${id}`, {}, signal, { base: CORE, fresh: 6 * 3600_000 })).date : null;
 }
+
+/** Solo notas (no videos) etiquetadas con el equipo: si la fuente no tiene, manda noticias generales de otros. */
+export function parseNews(j: Raw, team: string, language: Article['language']): Article[] {
+  return ((j.articles ?? []) as Raw[]).flatMap((a): Article[] => {
+    const tags: Raw[] = a.categories ?? [], href: string = a.links?.web?.href ?? '';
+    if (a.type === 'Media' || !a.headline || !a.published || !/^https:\/\/([\w-]+\.)*espn\.com(\.\w+)?\//.test(href) || !tags.some((c) => c.type === 'team' && String(c.teamId) === team)) return [];
+    const text = a.description && a.description !== a.headline ? a.description : '';
+    return [{ id: String(a.id), title: a.headline, text, date: a.published, href, language, athletes: tags.filter((c) => c.type === 'athlete').map((c) => String(c.athleteId)) }];
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+/** En noticias sí conviene `lang=es`: es otra redacción, con notas en español. */
+export const fetchNews = async (team: string, language: Article['language'], signal?: AbortSignal) =>
+  parseNews(await get('/site/v2/sports/soccer/all/news', { team, limit: '50', ...(language === 'es' && { lang: 'es', region: 'ar' }) }, signal, { fresh: 30 * 60_000 }), team, language);
 
 export function parseSearch(j: Raw): Found {
   const items = ((j.items ?? []) as Raw[]).filter((i) => i.sport === 'soccer');

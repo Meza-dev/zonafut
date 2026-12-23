@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { FEATURED, LEAGUES, searchLeagues } from './leagues';
-import { addDays, dayKey, fetchDay, fetchMonth, fetchTeam, parseEvents, parseForm, parseLeaders, parseMatch, parseSearch, parseShots, parseSquad, parseStandings, parseStats, type Match } from './espn';
+import { addDays, dayKey, fetchDay, fetchMonth, fetchTeam, parseEvents, parseForm, parseLeaders, parseMatch, parseNews, parseSearch, parseShots, parseSquad, parseStandings, parseStats, type Article, type Match } from './espn';
+import { about, pick } from './news';
 import { lines } from './lineup';
 import { pollEvery } from './queries';
 import { place } from './ShotMap';
@@ -126,4 +127,24 @@ test('consulta seguido solo cuando hace falta', () => {
   expect(pollEvery([m('pre', '2026-12-20T11:50Z')], 300_000, now)).toBe(60_000);
   expect(pollEvery([m('pre', '2026-12-25T12:00Z'), m('post', '')], 300_000, now)).toBe(300_000);
   expect(pollEvery([], 300_000, now)).toBe(300_000);
+});
+test('noticias: solo notas del equipo, con enlace de ESPN', () => {
+  const a = (id: number, over = {}) => ({ id, type: 'dStory', headline: `T${id}`, description: `T${id}`, published: `2026-12-0${id}T10:00Z`, links: { web: { href: 'https://www.espn.com.ar/x' } }, categories: [{ type: 'team', teamId: 83 }, { type: 'athlete', athleteId: 7 }], ...over });
+  const r = parseNews({ articles: [a(1), a(2), a(3, { type: 'Media' }), a(4, { categories: [{ type: 'team', teamId: 5 }] }), a(5, { links: { web: { href: 'https://espn.com.evil.io/x' } } })] }, '83', 'es');
+  expect(r.map((x) => x.id)).toEqual(['2', '1']);
+  expect(r[0]).toMatchObject({ text: '', athletes: ['7'] });
+});
+const note = (title: string, over: Partial<Article> = {}): Article => ({ id: title, title, text: '', date: '2026-12-10T10:00Z', href: '', language: 'es', athletes: [], ...over });
+test('reconoce al jugador por etiqueta o nombre completo, no a sus tocayos', () => {
+  expect(about(note('Volvió García', { athletes: ['7'] }), '7', 'Joan García')).toBe(true);
+  expect(about(note('Otra cosa', { athletes: ['7'] }), '7', 'Joan García')).toBe(false);
+  expect(about(note('Gran gol de Joao Cancelo'), '1', 'João Cancelo')).toBe(true);
+  expect(about(note('Volvió García'), '1', 'Joan García')).toBe(false);
+  expect(about(note('Pedro Porro renovó'), '1', 'Pedro')).toBe(false);
+  expect(about(note('Pedro y Dani, titulares'), '1', 'Pedro')).toBe(true);
+});
+test('el inglés solo completa lo que falta, sin repetir la misma noticia', () => {
+  const en = [note('misma', { date: '2026-12-11T10:00Z', language: 'en' }), note('otra', { date: '2026-12-01T10:00Z', language: 'en' })];
+  expect(pick([note('a')], en).map((x) => x.id)).toEqual(['a', 'otra']);
+  expect(pick([note('a'), note('b'), note('c'), note('d')], en)).toHaveLength(3);
 });

@@ -4,6 +4,7 @@ import type { Match, SeasonResult, Side } from './espn';
 import { LEAGUES } from './leagues';
 import { historyQuery, squadQuery, standingsQuery, teamQuery, useForecast } from './queries';
 import { useKept, useTitle } from './nav';
+import { NewsSection } from './NewsSection';
 import { toggleTeam, useSettings } from './settings';
 import { BackBar, Crest, Head, kickoff, OddsLine, shortDate, Star, State } from './ui';
 
@@ -83,6 +84,7 @@ export function TeamPage({ id }: { id: string }) {
       <div className="body">
         {row && <section><div className="bigs"><Big value={row.wins} label="Ganados" /><Big value={row.draws} label="Empatados" /><Big value={row.losses} label="Perdidos" /><Big value={row.diff} label="Diferencia" /></div></section>}
         {t.next[0] && <NextMatch m={t.next[0]} />}
+        <NewsSection team={t} />
         <section><Head title={`Historia en ${league?.name ?? 'su liga'}`}>{!!past25.length && !history.data?.missing && past25.every((r) => r.groups === 1) && <small>{past25.filter((r) => r.row.rank === 1).length} veces primero desde {past25[0].year}</small>}</Head>
           {history.data ? <><History rows={past25} league={league?.name ?? 'su liga'} />
             {history.data.missing > 0 && <p className="muted">No se pudieron cargar {history.data.missing} temporadas. <button type="button" className="link" onClick={() => history.refetch()}>Reintentar</button></p>}</> : <p className="muted">{history.isError ? 'No se pudo cargar la historia.' : table.isSuccess && seasons.length < 2 ? 'La fuente no tiene temporadas anteriores.' : 'Cargando…'}</p>}</section>
