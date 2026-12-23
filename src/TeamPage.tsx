@@ -96,7 +96,7 @@ export function TeamPage({ id }: { id: string }) {
         <section><Head title="Plantel">{best.length > 5 && !allSquad && <button type="button" className="link" onClick={() => setAllSquad(true)}>Ver los {best.length}</button>}</Head>
           {!best.length ? <p className="muted">{squad.isPending && slug ? 'Cargando…' : 'La fuente no tiene el plantel.'}</p>
             : <table><thead><tr><th scope="col" className="left">Jugador</th><th scope="col">Goles</th><th scope="col">Asist.</th></tr></thead>
-              <tbody>{best.slice(0, allSquad ? undefined : 5).map((p) => <tr key={p.id}><th scope="row" className="left"><a href={`#/jugador/${id}/${p.id}`}>{p.name}<small>{p.position}{p.injuries.length > 0 && ', lesionado'}</small></a></th><td><b>{p.stats.totalGoals ?? '–'}</b></td><td>{p.stats.goalAssists ?? '–'}</td></tr>)}</tbody></table>}</section>
+              <tbody>{best.slice(0, allSquad ? undefined : 5).map((p) => <tr key={p.id}><th scope="row" className="left"><a href={`#/jugador/${id}/${p.id}`}>{p.name}<small>{p.position}</small></a></th><td><b>{p.stats.totalGoals ?? '–'}</b></td><td>{p.stats.goalAssists ?? '–'}</td></tr>)}</tbody></table>}</section>
       </div>
     </div>
   );

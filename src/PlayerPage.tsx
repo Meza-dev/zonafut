@@ -5,7 +5,7 @@ import { LEAGUES } from './leagues';
 import { squadQuery, standingsQuery, teamQuery } from './queries';
 import { togglePlayer, useSettings } from './settings';
 import { clubStyle } from './TeamPage';
-import { BackBar, Head, shortDate, Star, State } from './ui';
+import { BackBar, Head, Star, State } from './ui';
 
 const n = (p: SquadPlayer, key: string) => p.stats[key] ?? 0;
 
@@ -52,9 +52,6 @@ export function PlayerPage({ team: teamId, id }: { team: string; id: string }) {
         {compared.length > 0 && <section><Head title={`Goles y asistencias en ${t.name}`} />
           <ul className="compare">{compared.map((x) => <li key={x.id} className={x.id === id ? 'is-me' : ''}><span>{x.name}</span><span>{n(x, 'totalGoals')} + {n(x, 'goalAssists')}</span>
             <i aria-hidden="true"><u style={{ width: `${(n(x, 'totalGoals') / sum(compared[0])) * 100}%` }} /><u style={{ width: `${(n(x, 'goalAssists') / sum(compared[0])) * 100}%` }} /></i></li>)}</ul></section>}
-        <section><Head title="Lesiones" />{p.injuries.length
-          ? <ul className="plain">{p.injuries.map((i, k) => <li key={k}>{i.type}{i.date && <small>{shortDate(i.date)}</small>}</li>)}</ul>
-          : <p className="prose">La fuente no informa lesiones de este jugador. Si informa una, aquí verás el tipo y la fecha.</p>}</section>
       </div>
     </div>
   );

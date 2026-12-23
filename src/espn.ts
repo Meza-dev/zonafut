@@ -25,7 +25,7 @@ export type Standings = { groups: { name: string; rows: TableRow[] }[]; seasons:
 export type Leader = { id: string; name: string; team: string; teamId: string; logo?: string; value: number; matches?: number };
 export type TeamInfo = { id: string; name: string; logo?: string; color?: string };
 export type Team = TeamInfo & { slug: string; year?: number; past: Match[]; next: Match[] };
-export type SquadPlayer = { id: string; name: string; jersey: string; position: string; country: string; age?: number; stats: Record<string, number>; injuries: { type: string; date?: string }[] };
+export type SquadPlayer = { id: string; name: string; jersey: string; position: string; country: string; age?: number; stats: Record<string, number> };
 export type SeasonResult = { year: number; label: string; group: string; groups: number; row: TableRow };
 export type Found = { teams: (TeamInfo & { slug: string })[]; players: { id: string; name: string; team: TeamInfo & { slug: string } }[] };
 
@@ -269,7 +269,6 @@ export function parseSquad(j: Raw): SquadPlayer[] {
     id: String(a.id), name: a.displayName, jersey: a.jersey ?? '', age: a.age,
     position: POSITION[a.position?.name] ?? a.position?.displayName ?? '', country: countryEs(a.citizenship),
     stats: Object.fromEntries((partial ? [] : a.statistics?.splits?.categories ?? []).flatMap((c: Raw) => c.stats.map((s: Raw) => [s.name, s.value ?? 0]))),
-    injuries: (a.injuries ?? []).map((i: Raw) => ({ type: i.details?.type ?? i.type?.description ?? i.status ?? 'Lesión', date: i.date })),
   }));
 }
 export const fetchSquad = async (slug: string, id: string, year?: number, signal?: AbortSignal) =>

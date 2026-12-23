@@ -1,6 +1,6 @@
 import catalog from './catalog.json';
 
-export type League = { id: string; slug: string; name: string; region: string };
+export type League = { id: string; slug: string; name: string; region: string; /** Número del logo en ESPN; solo en las que no son de un país. */ logo?: number };
 
 /** Principales, en el orden en que aparecen primero en la app. */
 const FEATURED_SLUGS = [

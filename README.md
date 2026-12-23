@@ -15,6 +15,5 @@ npm run build    # sitio estático en dist/
 - **Ligas:** `src/catalog.json` tiene las 220 competiciones de ESPN; las principales y su orden están en `src/leagues.ts`.
 - **Entre temporadas:** la fuente ya anuncia la siguiente y algunas listas llegan vacías si no se pide el año; `fetchTeam` y `parseStandings` lo resuelven.
 - **Pronósticos:** `src/forecast.ts`, Poisson con el ataque y la defensa de cada equipo en la tabla. En 5.410 partidos de seis ligas (2023 a 2025) acertó el 48,8 % (log-loss 1,021 contra 1,075 de usar siempre los promedios). El efecto de las rojas es una suposición sin medir.
-- **Lesiones:** la fuente casi nunca las informa.
 - **Tus datos:** quedan en el dispositivo (`src/settings.ts`); en Ajustes se guarda o se abre una copia.
 - **Diseño:** TESSERA (`@tessera-system/tessera`). La versión 0.1.0 publica sus tokens como `--jl-*`; la paleta Albiceleste los redefine al principio de `src/app.css`.

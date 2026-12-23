@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@tessera-system/tessera';
 import type { Match, Side } from './espn';
 import type { Odds } from './forecast';
-import { FLAGS } from './leagues';
+import { FLAGS, type League } from './leagues';
 import { useSettings } from './settings';
 
 const ICONS = {
@@ -32,6 +32,10 @@ export const Crest = ({ side, size = 24 }: { side: Pick<Side, 'name' | 'logo'>; 
   </span>);
 export const Flag = ({ region }: { region: string }) => (
   <span className="flag"><Picture className="flag__img" src={FLAGS[region] && `https://a.espncdn.com/i/teamlogos/countries/500/${FLAGS[region]}.png`}><Icon name="globe" /></Picture></span>);
+/** Bandera del país o, si el torneo no es de un país, su logo. */
+export const LeagueBadge = ({ league: l }: { league: League }) => (FLAGS[l.region]
+  ? <Flag region={l.region} />
+  : <span className="flag"><Picture className="flag__img" src={l.logo ? `https://a.espncdn.com/i/leaguelogos/soccer/500/${l.logo}.png` : undefined}><Icon name="cup" /></Picture></span>);
 export const Logo = ({ src }: { src: string }) => <Picture className="card__logo" src={src}><Icon name="cup" size={52} /></Picture>;
 
 export const Star = ({ on, name, onClick }: { on: boolean; name: string; onClick: () => void }) => (
