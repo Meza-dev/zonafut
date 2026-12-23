@@ -30,6 +30,7 @@ npm run build    # sitio estático en dist/
 
 - No hay servidor, cuentas, claves ni variables de entorno: es un sitio estático que llama a una API pública. No subas secretos al repo.
 - `vercel.json` limita con una CSP a qué dominios puede conectarse la app. Si agregas una fuente, súmala ahí.
+- Cada cambio pasa por `.github/workflows/ci.yml`: tests, compilación y auditoría de dependencias, con permisos de solo lectura y acciones fijadas a un commit.
 - No hay analítica. Tus favoritos y ajustes no salen del dispositivo; ESPN sí recibe los pedidos de datos e imágenes, como cualquier sitio que visitas.
 - ¿Encontraste una vulnerabilidad? Repórtala en privado desde la pestaña *Security* del repo, no en un issue.
 
