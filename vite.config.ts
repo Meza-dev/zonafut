@@ -11,7 +11,7 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'icon-180.png'],
       manifest: {
         name: 'Fútbol', short_name: 'Fútbol', lang: 'es', display: 'standalone',
-        start_url: './', background_color: '#0c0d10', theme_color: '#0c0d10',
+        start_url: './', background_color: '#eaf4fc', theme_color: '#1259b0',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -22,9 +22,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         runtimeCaching: [{
           // Red primero: sin conexión se muestra lo último que se vio.
-          urlPattern: ({ url }) => url.hostname === 'site.api.espn.com',
+          urlPattern: ({ url }) => ['site.api.espn.com', 'sports.core.api.espn.com'].includes(url.hostname),
           handler: 'NetworkFirst',
-          options: { cacheName: 'espn', networkTimeoutSeconds: 8, expiration: { maxEntries: 120, maxAgeSeconds: 604800 } },
+          options: { cacheName: 'espn', networkTimeoutSeconds: 8, expiration: { maxEntries: 300, maxAgeSeconds: 604800 } },
         }],
       },
     }),

@@ -1,6 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { FEATURED, LEAGUES, searchLeagues } from './leagues';
-import { addDays, dayKey, fetchDay, parseEvents, parseLeaders, parseMatch, parseStandings, parseStats } from './espn';
+import { addDays, dayKey, fetchDay, fetchTeam, parseEvents, parseLeaders, parseMatch, parseSearch, parseSquad, parseStandings, parseStats } from './espn';
+import { lines } from './lineup';
+import { readSettings } from './settings';
+import { zone } from './LeaguePage';
 
 const event = (over: object = {}, type: object = {}) => ({
   id: '1', uid: 's:600~l:700~e:1', date: '2026-12-20T14:00Z',
@@ -37,7 +40,7 @@ test('traduce estados y arma el texto de los eventos', () => {
   const r = parseEvents([
     { id: 1, type: { type: 'goal' }, scoringPlay: true, participants: p('Ana', 'Bea') },
     { id: 2, type: { type: 'substitution' }, participants: p('Ana', 'Bea') }], '1');
-  expect(r.map((x) => x.text)).toEqual(['Ana, asistencia de Bea', 'Entra Ana, sale Bea']);
+  expect(r.map((x) => [x.name, x.note])).toEqual([['Ana', 'asistencia de Bea'], ['Ana', 'por Bea']]);
 });
 test('normaliza porcentajes', () => {
   const t = (homeAway: string, pos: string, pass: string) => ({ homeAway, statistics: [{ name: 'possessionPct', displayValue: pos }, { name: 'passPct', displayValue: pass }] });
@@ -64,3 +67,31 @@ test('catálogo: principales primero, sin repetidos y búsqueda sin tildes por p
   expect(searchLeagues('peru').map((l) => l.slug)).toContain('per.1');
   expect(searchLeagues('liga españa').map((l) => l.slug)).toContain('esp.1');
 });
+test('entre temporadas usa la última con tabla', () => {
+  const s = parseStandings({ children: [{ name: 'A', standings: { season: 2026, entries: [] } }], seasons: [{ year: 2027 }, { year: 2026 }] });
+  expect(s.seasons.map((x) => x.year)).toEqual([2026]);
+});
+test('si la lista del equipo llega vacía vuelve a pedirla con el año', async () => {
+  const urls: string[] = [];
+  vi.stubGlobal('fetch', async (u: string) => { urls.push(String(u)); return { ok: true, json: async () => ({ team: { id: '1', displayName: 'A' }, season: { year: 2026 }, events: String(u).includes('season=2026') ? [event()] : [] }) }; });
+  await fetchTeam('1');
+  expect(urls.filter((u) => u.includes('season=2026'))).toHaveLength(1);
+});
+test('no muestra números del plantel que solo cuentan la fase final', () => {
+  const squad = (name: string) => parseSquad({ season: { name }, athletes: [{ id: 1, displayName: 'Ana', statistics: { splits: { categories: [{ stats: [{ name: 'totalGoals', value: 3 }] }] } } }] })[0].stats;
+  expect(squad('2026-27 LALIGA')).toEqual({ totalGoals: 3 });
+  expect(squad('Clausura - Final')).toEqual({});
+});
+test('la búsqueda descarta otros deportes', () => {
+  expect(parseSearch({ items: [{ type: 'team', sport: 'soccer', id: 1, displayName: 'A', defaultLeagueSlug: 'ESP.1' }, { type: 'team', sport: 'basketball', id: 2, displayName: 'B' }] }).teams.map((t) => t.slug)).toEqual(['esp.1']);
+});
+test('una copia dañada vuelve a los valores iniciales', () => {
+  const s = readSettings({ teams: 'x', onlyMine: 'sí', forecasts: false });
+  expect([s.teams, s.onlyMine, s.forecasts]).toEqual([[], false, false]);
+});
+test('zonas de la tabla', () => {
+  expect(zone('Champions League')?.kind).toBe('a');
+  expect(zone('Relegation')?.text).toBe('Descenso');
+  expect(zone()).toBeNull();
+});
+test('sin once titulares no dibuja la cancha', () => expect(lines({ formation: '4-3-3', players: [] })).toEqual([]));

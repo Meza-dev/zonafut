@@ -11,10 +11,10 @@ npm run build    # sitio estático en dist/
 
 - **Datos:** API no oficial de ESPN, llamada desde el navegador. Puede cambiar sin aviso; todo su formato está aislado en `src/espn.ts`.
 - **No usar `lang=es`** en esas llamadas: omite ligas y llega atrasado en los partidos en vivo. Los textos se traducen en la app.
-- **Dónde verlo:** la fuente solo informa TV de EE. UU. La plataforma de cada liga se define en Ajustes.
+- **Dónde verlo:** la fuente solo informa TV de EE. UU. La plataforma de cada liga se cambia desde cualquiera de sus partidos.
 - **Ligas:** `src/catalog.json` tiene las 220 competiciones de ESPN; las principales y su orden están en `src/leagues.ts`.
-- **Diseño:** TESSERA (`@tessera-system/tessera`). La versión 0.1.0 publica sus tokens como `--jl-*`.
-
-## Pendiente
-1. Equipos, jugadores e historial por temporada.
-2. Probabilidades (Elo + Poisson), antes y durante el partido.
+- **Entre temporadas:** la fuente ya anuncia la siguiente y algunas listas llegan vacías si no se pide el año; `fetchTeam` y `parseStandings` lo resuelven.
+- **Pronósticos:** `src/forecast.ts`, Poisson con el ataque y la defensa de cada equipo en la tabla. En 5.410 partidos de seis ligas (2023 a 2025) acertó el 48,8 % (log-loss 1,021 contra 1,075 de usar siempre los promedios). El efecto de las rojas es una suposición sin medir.
+- **Lesiones:** la fuente casi nunca las informa.
+- **Tus datos:** quedan en el dispositivo (`src/settings.ts`); en Ajustes se guarda o se abre una copia.
+- **Diseño:** TESSERA (`@tessera-system/tessera`). La versión 0.1.0 publica sus tokens como `--jl-*`; la paleta Albiceleste los redefine al principio de `src/app.css`.
