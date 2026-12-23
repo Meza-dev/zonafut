@@ -16,14 +16,14 @@ export function NewsSection(props: Props) {
   const { hideScores } = useSettings();
   const [shown, setShown] = useState(false);
   return hideScores && !shown
-    ? <section><Head title="Noticias" /><p className="muted">Los titulares pueden contar resultados.</p><div><Button variant="secondary" onClick={() => setShown(true)}>Mostrar noticias</Button></div></section>
+    ? <section className="side"><div><Head title="Noticias" /><p className="muted">Los titulares pueden contar resultados.</p><div><Button variant="secondary" onClick={() => setShown(true)}>Mostrar noticias</Button></div></div></section>
     : <Latest {...props} />;
 }
 
 function Latest({ team, player }: Props) {
   const { items, ofClub, isPending, isError, refetch } = useNews(team.id, player);
   return (
-    <section><Head title="Noticias"><small>ESPN</small></Head>
+    <section className="side"><div><Head title="Noticias"><small>ESPN</small></Head>
       {isPending ? <p className="muted">Cargando…</p>
         : !items.length ? <p className="muted">{isError ? <>No se pudieron cargar. <button type="button" className="link" onClick={refetch}>Reintentar</button></> : `La fuente no tiene noticias de ${player?.name ?? team.name}.`}</p>
         : <>{ofClub && <p className="muted">No hay noticias recientes de {player!.name}. Estas son de {team.name}.</p>}
@@ -31,6 +31,6 @@ function Latest({ team, player }: Props) {
             <li key={a.id}><a href={a.href} target="_blank" rel="noreferrer" lang={a.language}>
               <strong>{a.title}</strong>{a.text && <span>{a.text}</span>}
               <small lang="es">{when(a.date)}{a.language === 'en' && ', en inglés'}</small></a></li>))}</ul></>}
-    </section>
+    </div></section>
   );
 }
