@@ -10,21 +10,20 @@ import { FollowingPage } from './FollowingPage';
 import { LeaguePage } from './LeaguePage';
 import { Leagues } from './LeaguesPage';
 import { MatchPage } from './MatchPage';
+import { Menu } from './Menu';
 import { useHash, useScroll, useToday } from './nav';
 import { anyOld, tidy, useOldest } from './offline';
 import { PlayerPage } from './PlayerPage';
 import { SearchPage } from './SearchPage';
 import { SettingsPage } from './SettingsPage';
 import { TeamPage } from './TeamPage';
-import { Icon, kickoff, shortDate, State, type IconName } from './ui';
+import { kickoff, shortDate, State } from './ui';
 
 // 'always': sin conexión también se intenta, y así se llega a la copia guardada.
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1, networkMode: 'always', refetchOnReconnect: true } } });
 addEventListener('online', () => { if (anyOld()) client.invalidateQueries(); });
 setTimeout(tidy, 5000);
 
-const NAV: [string, string, IconName][] = [['', 'Partidos', 'cal'], ['ligas', 'Ligas', 'cup'], ['siguiendo', 'Siguiendo', 'star'], ['ajustes', 'Ajustes', 'gear']];
-const SECTION: Record<string, string> = { liga: 'ligas', ligas: 'ligas', equipo: 'ligas', jugador: 'ligas', siguiendo: 'siguiendo', ajustes: 'ajustes' };
 
 /** Un error en una pantalla no deja la app en blanco. */
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -46,7 +45,9 @@ function OldNotice({ page, arg, day }: { page: string; arg: string; day: string 
 function App() {
   const hash = useHash();
   const today = useToday();
-  const [page = '', arg = '', more = ''] = hash.replace(/^#\/?/, '').split('/');
+  // La dirección puede venir de un enlace ajeno y termina en los pedidos a la fuente: solo identificadores.
+  const parts = hash.replace(/^#\/?/, '').split('/');
+  const [page = '', arg = '', more = ''] = parts.every((p) => /^([\w-]+(\.[\w-]+)*)?$/.test(p)) ? parts : [];
   const day = /^\d{4}-\d{2}-\d{2}$/.test(arg) ? arg : today;
   const screen = page === 'dia' || !page ? '' : hash;
   const main = useRef<HTMLElement>(null), first = useRef(true);
@@ -72,10 +73,7 @@ function App() {
           : <Agenda day={day} today={today} />}
         </Guard>
       </main>
-      <nav className="nav" aria-label="Principal">
-        {NAV.map(([to, text, icon]) => (
-          <a key={to} href={`#/${to}`} aria-current={(SECTION[page] ?? '') === to ? 'page' : undefined}><Icon name={icon} /><span>{text}</span></a>))}
-      </nav>
+      <Menu page={page} arg={arg} today={today} />
     </>
   );
 }

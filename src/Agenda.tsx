@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { addDays, fetchDay, type Match } from './espn';
+import { importance } from './importance';
 import { LEAGUES, leagueById } from './leagues';
 import { StatBars } from './MatchPage';
 import { matchQuery, pollEvery, useForecast } from './queries';
@@ -24,7 +25,7 @@ export function pickHero(matches: Match[], { teams, followed }: Pick<Settings, '
   const mine = (m: Match) => teams.some((t) => t.id === m.home.id || t.id === m.away.id);
   const phase = { in: 0, pre: 1, post: 2 };
   return [...matches].sort((a, b) => phase[a.phase] - phase[b.phase] || Number(mine(b)) - Number(mine(a))
-    || rank(a.leagueId, followed) - rank(b.leagueId, followed) || a.date.localeCompare(b.date))[0];
+    || rank(a.leagueId, followed) - rank(b.leagueId, followed) || importance(b) - importance(a) || a.date.localeCompare(b.date))[0];
 }
 
 const wide = matchMedia('(min-width: 1080px)');
@@ -94,10 +95,6 @@ export function Agenda({ day, today }: { day: string; today: string }) {
         <Days day={day} today={today} />
       </header>
       {hero && <Hero m={hero} />}
-      <aside className="home__mine"><h2>Tus ligas</h2>
-        {followed.map((id) => leagueById.get(id)).filter((l) => !!l).map((l) => <a key={l.id} href={`#/liga/${l.slug}`}>{l.name}</a>)}
-        <a className="link" href="#/ligas">Ver las {LEAGUES.length}</a>
-      </aside>
       <div className="home__list">
         {isPending ? <State>Cargando partidos…</State>
           : isError && !data ? <State onRetry={() => refetch()}>No se pudieron cargar los partidos. Revisa tu conexión.</State>
