@@ -25,5 +25,11 @@
     "vitest": "^5.1.2"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "license": "MIT",
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.10"
+    }
+  }
 }

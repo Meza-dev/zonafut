@@ -1,2 +1,9 @@
 node_modules
 dist
+.vercel
+.env*
+*.local
+*.pem
+*.key
+*.log
+.DS_Store
