@@ -1,4 +1,4 @@
-# Fútbol
+# ZonaFut
 
 PWA para seguir partidos, estadísticas en vivo, tablas y goleadores. Se usa en https://futbol-kohl.vercel.app
 

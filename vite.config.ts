@@ -10,7 +10,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'icon-180.png'],
       manifest: {
-        name: 'Fútbol', short_name: 'Fútbol', lang: 'es', display: 'standalone',
+        name: 'ZonaFut', short_name: 'ZonaFut', lang: 'es', display: 'standalone',
         start_url: './', background_color: '#eaf4fc', theme_color: '#1259b0',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

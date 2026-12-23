@@ -8,6 +8,7 @@ export type Settings = {
   followed: string[]; platforms: Record<string, string>; teams: FavTeam[]; players: FavPlayer[];
   onlyMine: boolean; forecasts: boolean; hideScores: boolean;
 };
+// Nombre anterior de la app: cambiarlo borraría los favoritos guardados.
 const KEY = 'futbol.settings';
 const defaults: Settings = { followed: START.map((l) => l.id), platforms: {}, teams: [], players: [], onlyMine: false, forecasts: true, hideScores: false };
 

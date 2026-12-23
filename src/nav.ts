@@ -51,7 +51,7 @@ export function useScroll(hash: string) {
 const GESTURES = ['wheel', 'touchstart', 'keydown'];
 
 export function useTitle(title?: string) {
-  useEffect(() => { document.title = title ? `${title} | Fútbol` : 'Fútbol'; }, [title]);
+  useEffect(() => { document.title = title ? `${title} | ZonaFut` : 'ZonaFut'; }, [title]);
 }
 
 /** El día de hoy. Cambia solo a medianoche o al volver a la app. */

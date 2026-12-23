@@ -18,8 +18,8 @@ export function SettingsPage() {
   const file = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
   const save = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'futbol', settings }, null, 1)], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: url, download: `futbol-${dayKey(new Date())}.json` }).click();
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'zonafut', settings }, null, 1)], { type: 'application/json' }));
+    Object.assign(document.createElement('a'), { href: url, download: `zonafut-${dayKey(new Date())}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setMessage('Copia guardada en tus descargas.');
   };
@@ -27,7 +27,7 @@ export function SettingsPage() {
     if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      if (j?.app !== 'futbol') throw new Error('otro archivo');
+      if (!['zonafut', 'futbol'].includes(j?.app)) throw new Error('otro archivo');
       if (!confirm('Esto reemplaza lo que tienes en este dispositivo por lo que hay en la copia. ¿Continuar?')) return;
       updateSettings(readSettings(j.settings));
       setMessage('Copia abierta. Ya tienes tus ligas, equipos y ajustes.');
