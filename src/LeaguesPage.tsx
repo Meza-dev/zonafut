@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@tessera-system/tessera';
 import { fetchNextDate } from './espn';
 import { FLAGS, groupByRegion, leagueById, LEAGUES, MAIN_REGIONS, POPULAR, searchLeagues, type League } from './leagues';
+import { useKept, useTitle } from './nav';
 import { toggleLeague, useSettings } from './settings';
 import { Flag, Head, Icon, LeagueBadge, Logo, shortDate, Star, State } from './ui';
 
@@ -42,8 +43,10 @@ function Popular() {
 
 export function Leagues() {
   const { followed } = useSettings();
-  const [text, setText] = useState('');
-  const [all, setAll] = useState(false);
+  const [text, setText] = useKept('text', '');
+  const [all, setAll] = useKept('all', false);
+  const [open, setOpen] = useKept<string[]>('open', []);
+  useTitle('Ligas');
   const regions = groupByRegion(LEAGUES);
   const found = text.trim() ? searchLeagues(text) : null;
   return (
@@ -57,7 +60,7 @@ export function Leagues() {
           {followed.length > 0 && <section><Head title="Tus ligas" /><ul className="items">{followed.map((id) => leagueById.get(id)).filter((l) => !!l).map((l) => <LeagueRow key={l.id} league={l} flag />)}</ul></section>}
           <section><Head title="Todas, por país" />
             <div className="regions">{(all ? regions : regions.slice(0, MAIN_REGIONS.length)).map(([region, leagues]) => (
-              <details key={region}><summary><Flag region={region} /><span>{region}</span><small>{leagues.length}</small><Icon name="next" size={18} /></summary>
+              <details key={region} open={open.includes(region)} onToggle={(e) => { if (e.currentTarget.open !== open.includes(region)) setOpen(e.currentTarget.open ? [...open, region] : open.filter((r) => r !== region)); }}><summary><Flag region={region} /><span>{region}</span><small>{leagues.length}</small><Icon name="next" size={18} /></summary>
                 <ul className="items">{leagues.map((l) => <LeagueRow key={l.id} league={l} />)}</ul></details>))}</div>
             {!all && <Button variant="secondary" onClick={() => setAll(true)}>Ver los otros {regions.length - MAIN_REGIONS.length} países y regiones</Button>}
           </section>

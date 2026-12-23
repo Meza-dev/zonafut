@@ -1,7 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { FEATURED, LEAGUES, searchLeagues } from './leagues';
-import { addDays, dayKey, fetchDay, fetchTeam, parseEvents, parseLeaders, parseMatch, parseSearch, parseSquad, parseStandings, parseStats } from './espn';
+import { addDays, dayKey, fetchDay, fetchMonth, fetchTeam, parseEvents, parseForm, parseLeaders, parseMatch, parseSearch, parseShots, parseSquad, parseStandings, parseStats, type Match } from './espn';
 import { lines } from './lineup';
+import { pollEvery } from './queries';
+import { place } from './ShotMap';
 import { readSettings } from './settings';
 import { zone } from './LeaguePage';
 
@@ -95,3 +97,33 @@ test('zonas de la tabla', () => {
   expect(zone()).toBeNull();
 });
 test('sin once titulares no dibuja la cancha', () => expect(lines({ formation: '4-3-3', players: [] })).toEqual([]));
+test('la forma se calcula con el marcador, sin este partido ni los posteriores', () => {
+  const g = (id: number, day: string, h: number, a: number, extra = {}) => ({ id, gameDate: `2026-12-${day}T20:00Z`, homeTeamId: '1', awayTeamId: '2', homeTeamScore: String(h), awayTeamScore: String(a), opponent: { displayName: 'R' }, gameResult: 'E', ...extra });
+  const events = [g(3, '03', 1, 1, { homeShootoutScore: '4', awayShootoutScore: '2' }), g(1, '01', 2, 0), g(2, '02', 0, 1), g(9, '09', 5, 0), g(12, '12', 5, 0)];
+  expect(parseForm([{ team: { id: '1' }, events }], '1', '9', '2026-12-10T20:00Z').map((x) => x.id + x.result)).toEqual(['1G', '2P', '3G']);
+  expect(parseForm([{ team: { id: '2' }, events }], '2', '9', '2026-12-10T20:00Z')[0]).toMatchObject({ own: 0, other: 2, result: 'P' });
+  expect(parseForm(undefined, '1', '9', '2026-12-10T20:00Z')).toEqual([]);
+});
+test('remates: descarta goles en contra, penales de la tanda y los que no tienen lugar', () => {
+  const p = (type: string, over = {}) => ({ play: { id: type, type: { type }, team: { displayName: 'A' }, clock: { displayValue: "9'" }, period: { number: 1 }, fieldPositionX: 90, fieldPositionY: 30, ...over } });
+  const r = parseShots([p('goal---header'), p('own-goal'), p('shot-blocked', { team: { displayName: 'B' } }), p('penalty---saved'), p('goal', { period: { number: 5 } }), p('shot-on-target', { fieldPositionX: undefined }), p('foul'), {}], 'A', 'B');
+  expect(r.map((s) => [s.kind, s.side])).toEqual([['goal', 'home'], ['blocked', 'away'], ['target', 'home']]);
+  expect(place({ x: 100, y: 0, side: 'home' })).toEqual([68, 0]);
+  expect(place({ x: 100, y: 0, side: 'away' })).toEqual([0, 105]);
+});
+test('calcula la precisión con los pases', () => {
+  const t = (homeAway: string) => ({ homeAway, statistics: [{ name: 'passPct', displayValue: '0.9' }, { name: 'accuratePasses', displayValue: '683' }, { name: 'totalPasses', displayValue: '736' }] });
+  expect(parseStats([t('home'), t('away')]).find((s) => s.key === 'passPct')?.home).toBe(93);
+});
+test('un partido mal formado no rompe la lista', async () => {
+  vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ events: [{ id: 'x' }, event()] }) }));
+  expect((await fetchMonth('eng.1', '2026-12')).map((m) => m.id)).toEqual(['1']);
+});
+test('consulta seguido solo cuando hace falta', () => {
+  const now = Date.parse('2026-12-20T12:00Z'), m = (phase: string, date: string) => ({ phase, date }) as Match;
+  expect(pollEvery([m('in', '')], 300_000, now)).toBe(30_000);
+  expect(pollEvery([m('pre', '2026-12-20T12:02Z')], 300_000, now)).toBe(120_000);
+  expect(pollEvery([m('pre', '2026-12-20T11:50Z')], 300_000, now)).toBe(60_000);
+  expect(pollEvery([m('pre', '2026-12-25T12:00Z'), m('post', '')], 300_000, now)).toBe(300_000);
+  expect(pollEvery([], 300_000, now)).toBe(300_000);
+});

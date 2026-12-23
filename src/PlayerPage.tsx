@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { SquadPlayer } from './espn';
+import { fetchSearch, type SquadPlayer } from './espn';
 import { LEAGUES } from './leagues';
 import { squadQuery, standingsQuery, teamQuery } from './queries';
-import { togglePlayer, useSettings } from './settings';
+import { useKept, useTitle } from './nav';
+import { movePlayer, togglePlayer, useSettings } from './settings';
 import { clubStyle } from './TeamPage';
 import { BackBar, Head, Star, State } from './ui';
 
@@ -11,19 +12,27 @@ const n = (p: SquadPlayer, key: string) => p.stats[key] ?? 0;
 
 export function PlayerPage({ team: teamId, id }: { team: string; id: string }) {
   const { players } = useSettings();
-  const [year, setYear] = useState<number>();
+  const [year, setYear] = useKept<number | undefined>('year', undefined);
   const team = useQuery(teamQuery(teamId));
   const slug = team.data?.slug ?? '';
   const table = useQuery(standingsQuery(slug));
   const current = useQuery(squadQuery(slug, teamId));
   const chosen = useQuery({ ...squadQuery(slug, teamId, year), enabled: !!slug && year !== undefined });
   const retry = () => { team.refetch(); if (slug) current.refetch(); };
-  if (team.isPending || (slug && current.isPending)) return <State>Cargando jugador…</State>;
-  if (!team.data || current.isError) return <State onRetry={retry}>No se pudo cargar el jugador.</State>;
+  const favorite = players.find((x) => x.id === id);
+  const p = current.data?.find((x) => x.id === id);
+  // Ya no está en este plantel: si lo sigues, se lo busca por nombre en su club actual.
+  const moved = useQuery({ queryKey: ['search', favorite?.name], queryFn: ({ signal }) => fetchSearch(favorite!.name, signal), staleTime: 3600_000, enabled: !!favorite && current.isSuccess && !p });
+  const now = moved.data?.players.find((x) => x.id === id && x.team.id !== teamId)?.team;
+  const favoriteTeam = favorite?.team.id;
+  useEffect(() => { if (p && team.data && favoriteTeam && favoriteTeam !== teamId) movePlayer(id, team.data); }, [p, team.data, favoriteTeam, teamId, id]);
+  useTitle(p?.name ?? favorite?.name);
+  const back = <BackBar href={`#/equipo/${teamId}`} text={team.data?.name ?? 'Equipo'}>{favorite && <Star on name={favorite.name} onClick={() => togglePlayer(favorite)} />}</BackBar>;
+  if (team.isPending || (slug && current.isPending)) return <>{back}<State>Cargando jugador…</State></>;
+  if (!team.data || current.isError) return <>{back}<State onRetry={retry}>No se pudo cargar el jugador.</State></>;
   const t = team.data;
   const league = LEAGUES.find((l) => l.slug === slug);
-  const p = current.data?.find((x) => x.id === id);
-  if (!p) return <State>La fuente no tiene su ficha en el plantel actual de <a href={`#/equipo/${teamId}`}>{t.name}</a>.</State>;
+  if (!p) return <>{back}<State>{now ? <>{favorite?.name} ahora está en {now.name}. <a href={`#/jugador/${now.id}/${id}`}>Ver su ficha</a></> : <>La fuente no tiene su ficha en el plantel actual de <a href={`#/equipo/${teamId}`}>{t.name}</a>.</>}</State></>;
   const squad = year === undefined ? current : chosen;
   const s = squad.data?.find((x) => x.id === id);
   const keeper = p.position === 'Arquero';
@@ -34,7 +43,7 @@ export function PlayerPage({ team: teamId, id }: { team: string; id: string }) {
   return (
     <div className="page">
       <div className="club club--player" style={clubStyle(t.color)}>
-        <BackBar href={`#/equipo/${teamId}`} text={t.name}><Star on={players.some((x) => x.id === id)} name={p.name} onClick={() => togglePlayer({ id, name: p.name, team: t })} /></BackBar>
+        <BackBar href={`#/equipo/${teamId}`} text={t.name}><Star on={!!favorite} name={p.name} onClick={() => togglePlayer({ id, name: p.name, team: t })} /></BackBar>
         <header><div><h1>{p.name}</h1><p>{[p.position, p.age && `${p.age} años`, p.country].filter(Boolean).join(', ')}</p></div><b aria-hidden="true">{p.jersey}</b></header>
       </div>
       <div className="body">

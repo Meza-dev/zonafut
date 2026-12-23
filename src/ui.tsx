@@ -3,6 +3,7 @@ import { Button } from '@tessera-system/tessera';
 import type { Match, Side } from './espn';
 import type { Odds } from './forecast';
 import { FLAGS, type League } from './leagues';
+import { canGoBack } from './nav';
 import { useSettings } from './settings';
 
 const ICONS = {
@@ -65,7 +66,11 @@ export function Tabs<T extends string>({ label, value, options, onChange }:
 
 export const Head = ({ title, children }: { title: string; children?: ReactNode }) => <div className="head"><h2>{title}</h2>{children}</div>;
 export const BackBar = ({ href, text, children }: { href: string; text: string; children?: ReactNode }) => (
-  <div className="back"><a href={href}><Icon name="back" size={20} />{text}</a>{children}</div>);
+  <div className="back"><a href={href} onClick={(e) => {
+    if (!canGoBack() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    history.back();
+  }}><Icon name="back" size={20} />{canGoBack() ? 'Volver' : text}</a>{children}</div>);
 
 export const OddsLine = ({ odds, home, away }: { odds: Odds; home: string; away: string }) => (
   <p className="odds"><span>Gana {home} <b>{odds[0]} %</b></span><span>Empate <b>{odds[1]} %</b></span><span>Gana {away} <b>{odds[2]} %</b></span></p>);

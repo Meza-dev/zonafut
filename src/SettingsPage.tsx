@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@tessera-system/tessera';
 import { dayKey } from './espn';
 import { LEAGUES } from './leagues';
+import { useTitle } from './nav';
 import { readSettings, updateSettings, useSettings } from './settings';
 import { Head } from './ui';
 
@@ -12,6 +13,7 @@ const OPTIONS = [
 ] as const;
 
 export function SettingsPage() {
+  useTitle('Ajustes');
   const settings = useSettings();
   const file = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');

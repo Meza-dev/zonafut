@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ink } from './colors';
 import type { Match, SeasonResult, Side } from './espn';
 import { LEAGUES } from './leagues';
 import { historyQuery, squadQuery, standingsQuery, teamQuery, useForecast } from './queries';
+import { useKept, useTitle } from './nav';
 import { toggleTeam, useSettings } from './settings';
 import { BackBar, Crest, Head, kickoff, OddsLine, shortDate, Star, State } from './ui';
 
@@ -13,7 +13,9 @@ export const clubStyle = (color = '#1259b0') => ({
   background: `linear-gradient(90deg, ${color} 0 82%, color-mix(in srgb, ${color} 72%, #000) 82% 100%)`, color: ink(color) });
 
 export function NextMatch({ m }: { m: Match }) {
-  const forecast = useForecast(m);
+  const { hideScores } = useSettings();
+  const odds = useForecast(m);
+  const forecast = hideScores && m.played ? null : odds;
   const team = (s: Side) => <span><Crest side={s} size={28} />{s.name}</span>;
   return (
     <section><Head title={m.phase === 'in' ? 'Jugando ahora' : 'Próximo partido'}><small>{shortDate(m.date)}, {kickoff(m.date)}</small></Head>
@@ -51,9 +53,9 @@ function History({ rows, league }: { rows: SeasonResult[]; league: string }) {
 
 export function TeamPage({ id }: { id: string }) {
   const { teams, hideScores } = useSettings();
-  const [year, setYear] = useState<number>();
-  const [allResults, setAllResults] = useState(false);
-  const [allSquad, setAllSquad] = useState(false);
+  const [year, setYear] = useKept<number | undefined>('year', undefined);
+  const [allResults, setAllResults] = useKept('results', false);
+  const [allSquad, setAllSquad] = useKept('squad', false);
   const team = useQuery(teamQuery(id));
   const slug = team.data?.slug ?? '';
   const table = useQuery(standingsQuery(slug));
@@ -61,25 +63,29 @@ export function TeamPage({ id }: { id: string }) {
   const history = useQuery(historyQuery(slug, id, seasons));
   const squad = useQuery(squadQuery(slug, id));
   const old = useQuery({ ...teamQuery(id, year), enabled: year !== undefined });
-  if (team.isPending) return <State>Cargando equipo…</State>;
-  if (!team.data) return <State onRetry={() => team.refetch()}>No se pudo cargar el equipo.</State>;
+  useTitle(team.data?.name);
+  const back = <BackBar href="#/ligas" text="Ligas" />;
+  if (team.isPending) return <>{back}<State>Cargando equipo…</State></>;
+  if (!team.data) return <>{back}<State onRetry={() => team.refetch()}>No se pudo cargar el equipo.</State></>;
   const t = team.data;
   const league = LEAGUES.find((l) => l.slug === slug);
   const row = table.data?.groups.flatMap((g) => g.rows).find((r) => r.id === id);
   const results = year === undefined ? t : old.data;
   const past = results?.past.filter((m) => m.played) ?? [];
+  const past25 = history.data?.rows ?? [];
   const best = [...(squad.data ?? [])].sort((a, b) => (b.stats.totalGoals ?? 0) - (a.stats.totalGoals ?? 0) || (b.stats.goalAssists ?? 0) - (a.stats.goalAssists ?? 0));
   return (
     <div className="page">
       <div className="club" style={clubStyle(t.color)}>
         <BackBar href={league ? `#/liga/${slug}` : '#/ligas'} text={league?.name ?? 'Ligas'}><Star on={teams.some((x) => x.id === id)} name={t.name} onClick={() => toggleTeam(t)} /></BackBar>
-        <header><Crest side={t} size={68} /><div><h1>{t.name}</h1>{row && <p>{row.rank}.º en {league?.name ?? 'su liga'}, {row.points} puntos</p>}</div></header>
+        <header><Crest side={t} size={68} /><div><h1>{t.name}</h1>{row && <p>{row.rank}.º en {league ? <a href={`#/liga/${slug}`}>{league.name}</a> : 'su liga'}, {row.points} puntos</p>}</div></header>
       </div>
       <div className="body">
         {row && <section><div className="bigs"><Big value={row.wins} label="Ganados" /><Big value={row.draws} label="Empatados" /><Big value={row.losses} label="Perdidos" /><Big value={row.diff} label="Diferencia" /></div></section>}
         {t.next[0] && <NextMatch m={t.next[0]} />}
-        <section><Head title={`Historia en ${league?.name ?? 'su liga'}`}>{!!history.data?.length && history.data.every((r) => r.groups === 1) && <small>{history.data.filter((r) => r.row.rank === 1).length} veces primero desde {history.data[0].year}</small>}</Head>
-          {history.data ? <History rows={history.data} league={league?.name ?? 'su liga'} /> : <p className="muted">{history.isError ? 'No se pudo cargar la historia.' : table.isSuccess && seasons.length < 2 ? 'La fuente no tiene temporadas anteriores.' : 'Cargando…'}</p>}</section>
+        <section><Head title={`Historia en ${league?.name ?? 'su liga'}`}>{!!past25.length && !history.data?.missing && past25.every((r) => r.groups === 1) && <small>{past25.filter((r) => r.row.rank === 1).length} veces primero desde {past25[0].year}</small>}</Head>
+          {history.data ? <><History rows={past25} league={league?.name ?? 'su liga'} />
+            {history.data.missing > 0 && <p className="muted">No se pudieron cargar {history.data.missing} temporadas. <button type="button" className="link" onClick={() => history.refetch()}>Reintentar</button></p>}</> : <p className="muted">{history.isError ? 'No se pudo cargar la historia.' : table.isSuccess && seasons.length < 2 ? 'La fuente no tiene temporadas anteriores.' : 'Cargando…'}</p>}</section>
         <section><Head title={year === undefined ? 'Últimos resultados' : 'Resultados'}>
           {seasons.length > 1 && <select aria-label="Temporada de los resultados" value={year ?? ''} onChange={(e) => { setYear(e.target.value ? Number(e.target.value) : undefined); setAllResults(false); }}>
             <option value="">Actual</option>{seasons.filter((s) => s.year < (t.year ?? 9999)).map((s) => <option key={s.year} value={s.year}>{s.label}</option>)}</select>}</Head>

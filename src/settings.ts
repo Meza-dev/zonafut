@@ -44,5 +44,8 @@ export const toggleLeague = (id: string) => updateSettings({
 export const toggleTeam = ({ id, name, logo, slug }: FavTeam) => updateSettings({ teams: toggle(current.teams, { id, name, logo, slug }) });
 export const togglePlayer = ({ id, name, team: t }: FavPlayer) =>
   updateSettings({ players: toggle(current.players, { id, name, team: { id: t.id, name: t.name, logo: t.logo, slug: t.slug } }) });
+/** Si un jugador que sigues cambió de club, guarda el nuevo. */
+export const movePlayer = (id: string, { id: teamId, name, logo, slug }: FavTeam) =>
+  updateSettings({ players: current.players.map((p) => (p.id === id ? { ...p, team: { id: teamId, name, logo, slug } } : p)) });
 export const useSettings = () => useSyncExternalStore(
   (l) => { listeners.add(l); return () => listeners.delete(l); }, () => current);

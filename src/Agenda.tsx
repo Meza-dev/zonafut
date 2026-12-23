@@ -1,9 +1,10 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { addDays, dayKey, fetchDay, type Match } from './espn';
+import { addDays, fetchDay, type Match } from './espn';
 import { LEAGUES, leagueById } from './leagues';
 import { StatBars } from './MatchPage';
-import { matchQuery, useForecast } from './queries';
+import { matchQuery, pollEvery, useForecast } from './queries';
+import { useTitle } from './nav';
 import { useSettings, type Settings } from './settings';
 import { Icon, OddsLine, Row, Scoreboard, State } from './ui';
 
@@ -74,21 +75,23 @@ function Days({ day, today }: { day: string; today: string }) {
   );
 }
 
-export function Agenda({ day }: { day: string }) {
+export function Agenda({ day, today }: { day: string; today: string }) {
+  useTitle(day === today ? 'Partidos de hoy' : 'Partidos');
   const settings = useSettings();
   const { followed, onlyMine, teams } = settings;
+  const visible = (m: Match) => !onlyMine || followed.includes(m.leagueId) || teams.some((t) => t.id === m.home.id || t.id === m.away.id);
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['day', day],
     queryFn: ({ signal }) => fetchDay(day, signal),
-    refetchInterval: (q) => (q.state.data?.some((m) => m.phase === 'in') ? 30_000 : 5 * 60_000),
+    refetchInterval: (q) => pollEvery((q.state.data ?? []).filter(visible), 5 * 60_000),
   });
-  const shown = (data ?? []).filter((m) => !onlyMine || followed.includes(m.leagueId) || teams.some((t) => t.id === m.home.id || t.id === m.away.id));
+  const shown = (data ?? []).filter(visible);
   const hero = pickHero(shown, settings);
   return (
     <div className="home">
       <header className="home__head">
         <div className="title"><h1>Partidos</h1><a className="round" href="#/buscar" aria-label="Buscar equipo, jugador o liga"><Icon name="find" /></a></div>
-        <Days day={day} today={dayKey(new Date())} />
+        <Days day={day} today={today} />
       </header>
       {hero && <Hero m={hero} />}
       <aside className="home__mine"><h2>Tus ligas</h2>

@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { fetchNext, type Match } from './espn';
-import { squadQuery, teamQuery, useForecast } from './queries';
+import { pollEvery, squadQuery, teamQuery, useForecast } from './queries';
+import { useTitle } from './nav';
 import { togglePlayer, toggleTeam, useSettings } from './settings';
 import { Crest, Head, kickoff, OddsLine, Scoreboard, shortDate, Star, State } from './ui';
 
@@ -12,8 +13,10 @@ function NextHero({ m }: { m: Match }) {
 }
 
 export function FollowingPage() {
+  useTitle('Siguiendo');
   const { teams, players } = useSettings();
-  const next = useQueries({ queries: teams.map((t) => ({ queryKey: ['next-team', t.id], queryFn: ({ signal }: { signal: AbortSignal }) => fetchNext(t.id, signal), staleTime: 60_000, refetchInterval: 60_000 })) });
+  const next = useQueries({ queries: teams.map((t) => ({ queryKey: ['next-team', t.id], queryFn: ({ signal }: { signal: AbortSignal }) => fetchNext(t.id, signal), staleTime: 60_000,
+    refetchInterval: (q: { state: { data?: Match | null } }) => pollEvery(q.state.data ? [q.state.data] : [], 30 * 60_000) })) });
   const info = useQueries({ queries: players.map((p) => teamQuery(p.team.id)) });
   const squads = useQueries({ queries: players.map((p, i) => squadQuery(info[i]?.data?.slug ?? '', p.team.id)) });
   const first = next.flatMap((q) => q.data ?? []).sort((a, b) => a.date.localeCompare(b.date))[0];

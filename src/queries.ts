@@ -12,12 +12,21 @@ export const teamQuery = (id: string, year?: number) => queryOptions({
 export const squadQuery = (slug: string, id: string, year?: number) => queryOptions({
   queryKey: ['squad', slug, id, year], queryFn: ({ signal }) => fetchSquad(slug, id, year, signal), staleTime: 30 * MIN, enabled: !!slug });
 export const historyQuery = (slug: string, id: string, seasons: { year: number; label: string }[]) => queryOptions({
-  queryKey: ['history', slug, id], queryFn: ({ signal }) => fetchHistory(slug, id, seasons, signal), staleTime: Infinity, enabled: seasons.length > 1 });
+  queryKey: ['history', slug, id], queryFn: ({ signal }) => fetchHistory(slug, id, seasons, signal),
+  staleTime: (q) => (q.state.data?.missing ? 10 * MIN : Infinity), enabled: seasons.length > 1 });
+/** Cada cuánto volver a preguntar: seguido si se juega, y si no, según lo que falte para empezar. */
+export function pollEvery(matches: Match[], max: number, now = Date.now()): number {
+  if (matches.some((m) => m.phase === 'in')) return MIN / 2;
+  const waits = matches.filter((m) => m.phase === 'pre').map((m) => Date.parse(m.date) - now).filter((t) => t > -180 * MIN);
+  return Math.min(max, Math.max(MIN, ...(waits.length ? [Math.min(...waits)] : [max])));
+}
 export const matchQuery = (id: string) => queryOptions({
   queryKey: ['match', id], queryFn: ({ signal }) => fetchDetail(id, signal), enabled: !!id,
   refetchInterval: (q) => {
     const m = q.state.data?.match;
-    return !m || m.phase === 'post' ? false : m.phase === 'in' ? 20_000 : MIN;
+    if (!m || m.phase === 'post') return false;
+    // Las formaciones salen más o menos una hora antes.
+    return m.phase === 'in' ? 20_000 : Date.parse(m.date) - Date.now() < 80 * MIN ? MIN : 10 * MIN;
   } });
 
 export type Forecast = { before: Odds; now: Odds; rates: { home: number; away: number } };

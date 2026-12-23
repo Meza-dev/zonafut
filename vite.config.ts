@@ -18,14 +18,9 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
+      // Las respuestas de ESPN las guarda la app (src/offline.ts), que así sabe cuándo son viejas.
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        runtimeCaching: [{
-          // Red primero: sin conexión se muestra lo último que se vio.
-          urlPattern: ({ url }) => ['site.api.espn.com', 'sports.core.api.espn.com'].includes(url.hostname),
-          handler: 'NetworkFirst',
-          options: { cacheName: 'espn', networkTimeoutSeconds: 8, expiration: { maxEntries: 300, maxAgeSeconds: 604800 } },
-        }],
       },
     }),
   ],

@@ -1,6 +1,7 @@
 // Único módulo que conoce el formato de ESPN (API no oficial).
 // Si cambia o hay que usar otra fuente, solo se toca este archivo.
 import { leagueById } from './leagues';
+import { isOld, load } from './offline';
 
 const BASE = 'https://site.api.espn.com/apis';
 const CORE = 'https://sports.core.api.espn.com/v2/sports/soccer';
@@ -17,9 +18,13 @@ export type Match = {
 };
 export type MatchEvent = { id: string; minute: string; period: number; kind: 'goal' | 'yellow' | 'red' | 'sub'; name: string; note: string; score?: string; side?: 'home' | 'away' };
 export type StatRow = { key: string; label: string; home: number; away: number; percent: boolean };
-export type Player = { id: string; name: string; jersey: string; position: string; starter: boolean; subbedIn: boolean; subbedOut: boolean };
+export type Player = { id: string; name: string; jersey: string; position: string; starter: boolean; subbedIn: boolean; subbedOut: boolean; stats: Record<string, number> };
+/** Lugar del remate en porcentaje: x hacia el arco rival, y desde la derecha de quien ataca. */
+export type Shot = { id: string; minute: string; side: 'home' | 'away'; player: string; x: number; y: number; kind: 'goal' | 'target' | 'off' | 'blocked' | 'post' };
+export type FormGame = { id: string; date: string; rival: { name: string; logo?: string }; own: number; other: number; result: 'G' | 'E' | 'P'; league: string };
+export type Meeting = { id: string; date: string; home: { name: string; score: string }; away: { name: string; score: string }; winner?: string };
 export type Lineup = { formation?: string; players: Player[] };
-export type MatchDetail = { match: Match; venue?: string; events: MatchEvent[]; stats: StatRow[]; home?: Lineup; away?: Lineup };
+export type MatchDetail = { match: Match; venue?: string; events: MatchEvent[]; stats: StatRow[]; home?: Lineup; away?: Lineup; shots: Shot[]; form: { home: FormGame[]; away: FormGame[] }; h2h: Meeting[] };
 export type TableRow = { id: string; name: string; logo?: string; rank: number; played: number; wins: number; draws: number; losses: number; diff: string; points: number; scored: number; conceded: number; note?: string };
 export type Standings = { groups: { name: string; rows: TableRow[] }[]; seasons: { year: number; label: string }[]; year: number };
 export type Leader = { id: string; name: string; team: string; teamId: string; logo?: string; value: number; matches?: number };
@@ -29,13 +34,13 @@ export type SquadPlayer = { id: string; name: string; jersey: string; position: 
 export type SeasonResult = { year: number; label: string; group: string; groups: number; row: TableRow };
 export type Found = { teams: (TeamInfo & { slug: string })[]; players: { id: string; name: string; team: TeamInfo & { slug: string } }[] };
 
-async function get(path: string, params: Record<string, string>, signal?: AbortSignal, base = BASE): Promise<Raw> {
-  // Sin `lang=es`: ese feed omite ligas y llega atrasado en los partidos en vivo.
-  const query = new URLSearchParams(params);
-  const res = await fetch(`${base}${path}?${query}`, { signal });
-  if (!res.ok) throw new Error(`ESPN respondió ${res.status}`);
-  return res.json();
-}
+type Options = { base?: string; fresh?: number };
+const address = (path: string, params: Record<string, string>, base = BASE) => `${base}${path}?${new URLSearchParams(params)}`;
+// Sin `lang=es`: ese feed omite ligas y llega atrasado en los partidos en vivo.
+const get = (path: string, params: Record<string, string>, signal?: AbortSignal, { base, fresh }: Options = {}): Promise<Raw> =>
+  load(address(path, params, base), signal, fresh);
+/** Un partido mal formado no debe tirar abajo la lista entera. */
+const parseMatches = (events: Raw[] = []): Match[] => events.flatMap((e) => { try { return [parseMatch(e)]; } catch { return []; } });
 
 const leagueIdOf = (uid = '') => /~l:(\d+)/.exec(uid)?.[1] ?? '';
 
@@ -121,6 +126,11 @@ export function parseStats(teams: Raw[] = []): StatRow[] {
     (teams.find((t) => t.homeAway === side)?.statistics ?? [])
       .map((s: Raw) => [s.name, parseFloat(s.displayValue)]));
   const home = read('home'), away = read('away');
+  // La precisión que da la fuente viene redondeada a decenas: se calcula con los pases.
+  for (const t of [home, away]) {
+    const good = t.get('accuratePasses'), all = t.get('totalPasses');
+    if (good !== undefined && all) t.set('passPct', good / all);
+  }
   return STATS.flatMap(([key, label]) => {
     const h = home.get(key), a = away.get(key);
     if (h === undefined || a === undefined || Number.isNaN(h) || Number.isNaN(a)) return [];
@@ -138,8 +148,39 @@ function parseLineup(r: Raw): Lineup | undefined {
       id: String(p.athlete.id), name: p.athlete.displayName, jersey: p.jersey ?? '',
       position: p.position?.abbreviation ?? '', starter: !!p.starter,
       subbedIn: !!p.subbedIn, subbedOut: !!p.subbedOut,
+      stats: Object.fromEntries((p.stats ?? []).map((s: Raw) => [s.name, s.value ?? 0])),
     })),
   };
+}
+
+export function parseShots(commentary: Raw[] = [], home: string, away: string): Shot[] {
+  return commentary.flatMap(({ play: p }): Shot[] => {
+    const type: string = p?.type?.type ?? '';
+    const side = p?.team?.displayName === home ? 'home' : p?.team?.displayName === away ? 'away' : null;
+    if (!/^(goal|shot|penalty)/.test(type) || /own/.test(type) || p.period?.number === 5 || !side || p.fieldPositionX == null || p.fieldPositionY == null) return [];
+    const kind = /goal|scored/.test(type) ? 'goal' : /on-target|saved/.test(type) ? 'target' : /blocked/.test(type) ? 'blocked' : /woodwork/.test(type) ? 'post' : 'off';
+    return [{ id: String(p.id), minute: p.clock?.displayValue ?? '', side, player: p.participants?.[0]?.athlete?.displayName ?? '', x: p.fieldPositionX, y: p.fieldPositionY, kind }];
+  });
+}
+const byRaw = (key: string) => (a: Raw, b: Raw) => String(a[key]).localeCompare(String(b[key]));
+/** Los cinco anteriores a este partido, el más reciente al final. */
+export function parseForm(teams: Raw[] = [], id: string, matchId: string, before: string): FormGame[] {
+  const events: Raw[] = teams.find((t) => String(t.team?.id) === id)?.events ?? [];
+  return events.filter((e) => String(e.id) !== matchId && new Date(e.gameDate) < new Date(before)).sort(byRaw('gameDate')).slice(-5).map((e) => {
+    const home = String(e.homeTeamId) === id;
+    const pick = (what: string) => { const v = [Number(e[`homeTeam${what}`] ?? e[`home${what}`]) || 0, Number(e[`awayTeam${what}`] ?? e[`away${what}`]) || 0]; return home ? v : v.reverse(); };
+    // `gameResult` cambia de letra según el idioma del feed; el marcador no.
+    const [own, other] = pick('Score'), [p, q] = pick('ShootoutScore');
+    const diff = own - other || p - q;
+    return { id: String(e.id), date: e.gameDate, rival: { name: e.opponent?.displayName ?? '', logo: e.opponent?.logo ?? e.opponentLogo }, own, other, result: diff > 0 ? 'G' : diff < 0 ? 'P' : 'E', league: e.leagueName ?? '' };
+  });
+}
+export function parseMeetings(series: Raw[] = [], matchId: string): Meeting[] {
+  const events: Raw[] = series.find((s) => s.type === 'head-to-head')?.events ?? [];
+  return events.filter((e) => e.status === 'post' && e.statusType?.completed !== false && String(e.id) !== matchId).sort(byRaw('date')).reverse().map((e) => {
+    const side = (w: string) => { const c = e.competitors.find((x: Raw) => x.homeAway === w); return { name: c.team.shortDisplayName ?? c.team.displayName, score: String(c.score ?? '') }; };
+    return { id: String(e.id), date: e.date, home: side('home'), away: side('away'), winner: e.competitors.filter((c: Raw) => c.winner).map((c: Raw) => String(c.team.id))[0] };
+  });
 }
 
 export function parseDetail(j: Raw): MatchDetail {
@@ -154,6 +195,9 @@ export function parseDetail(j: Raw): MatchDetail {
     events: parseEvents(j.keyEvents ?? [], match.home.id),
     stats: match.phase === 'pre' ? [] : parseStats(j.boxscore?.teams),
     home: roster('home'), away: roster('away'),
+    shots: parseShots(j.commentary, ...(['home', 'away'].map((w) => comp.competitors.find((c: Raw) => c.homeAway === w)?.team.displayName) as [string, string])),
+    form: { home: parseForm(j.lastFiveGames, match.home.id, match.id, match.date), away: parseForm(j.lastFiveGames, match.away.id, match.id, match.date) },
+    h2h: parseMeetings(j.seasonseries, match.id),
   };
 }
 
@@ -195,29 +239,36 @@ export function addDays(day: string, n: number): string {
   return dayKey(new Date(y, m - 1, d + n));
 }
 
+/** Una página ya pedida sirve cinco minutos si en ella no se juega nada. */
+const pages = new Map<string, { at: number; matches: Match[] }>();
+async function fetchPage(date: string, signal?: AbortSignal): Promise<Match[]> {
+  const hit = pages.get(date), now = Date.now();
+  if (hit && now - hit.at < 5 * 60_000 && !hit.matches.some((m) => m.phase === 'in' || (m.phase === 'pre' && Date.parse(m.date) <= now))) return hit.matches;
+  const path = '/site/v2/sports/soccer/all/scoreboard', params = { dates: date, limit: '400' };
+  const matches = parseMatches((await get(path, params, signal)).events);
+  if (!isOld(address(path, params))) pages.set(date, { at: now, matches });
+  return matches;
+}
+
 /** ESPN agrupa por día de EE. UU.: se piden los días vecinos y se filtra por la fecha local. */
 export async function fetchDay(day: string, signal?: AbortSignal): Promise<Match[]> {
-  const pages = await Promise.all([-1, 0, 1].map((n) =>
-    get('/site/v2/sports/soccer/all/scoreboard', { dates: addDays(day, n).replaceAll('-', ''), limit: '400' }, signal)));
+  const found = await Promise.all([-1, 0, 1].map((n) => fetchPage(addDays(day, n).replaceAll('-', ''), signal)));
   const all = new Map<string, Match>();
-  for (const e of pages.flatMap((p) => p.events ?? [])) {
-    const m = parseMatch(e);
-    if (dayKey(new Date(m.date)) === day) all.set(m.id, m);
-  }
+  for (const m of found.flat()) if (dayKey(new Date(m.date)) === day) all.set(m.id, m);
   return [...all.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Partidos de una liga en un mes ("2026-12"). */
 export async function fetchMonth(slug: string, month: string, signal?: AbortSignal): Promise<Match[]> {
   const j = await get(`/site/v2/sports/soccer/${slug}/scoreboard`, { dates: month.replace('-', ''), limit: '400' }, signal);
-  return ((j.events ?? []) as Raw[]).map(parseMatch).sort((a, b) => a.date.localeCompare(b.date));
+  return parseMatches(j.events).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export const fetchDetail = async (id: string, signal?: AbortSignal) =>
   parseDetail(await get('/site/v2/sports/soccer/all/summary', { event: id }, signal));
 const season = (year?: number): Record<string, string> => (year ? { season: String(year) } : {});
-export const fetchStandings = async (slug: string, year?: number, signal?: AbortSignal) =>
-  parseStandings(await get(`/v2/sports/soccer/${slug}/standings`, season(year), signal));
+export const fetchStandings = async (slug: string, year?: number, signal?: AbortSignal, fresh = 0) =>
+  parseStandings(await get(`/v2/sports/soccer/${slug}/standings`, season(year), signal, { fresh }));
 export const fetchLeaders = async (slug: string, year?: number, signal?: AbortSignal) => {
   const j = await get(`/site/v2/sports/soccer/${slug}/statistics`, season(year), signal);
   return { goals: parseLeaders(j, 'goalsLeaders'), assists: parseLeaders(j, 'assistsLeaders') };
@@ -243,12 +294,12 @@ export async function fetchTeam(id: string, year?: number, signal?: AbortSignal)
   const events: Raw[] = [...(past.events ?? []), ...(next.events ?? [])];
   return {
     ...parseTeam(past.team), slug: mainSlug(events), year: past.season?.year,
-    past: (past.events ?? []).map(parseMatch).filter((m: Match) => m.phase === 'post').sort(byDate).reverse(),
-    next: (next.events ?? []).map(parseMatch).filter((m: Match) => m.phase !== 'post').sort(byDate),
+    past: parseMatches(past.events).filter((m: Match) => m.phase === 'post').sort(byDate).reverse(),
+    next: parseMatches(next.events).filter((m: Match) => m.phase !== 'post').sort(byDate),
   };
 }
 export const fetchNext = async (id: string, signal?: AbortSignal): Promise<Match | null> =>
-  (((await schedule(id, { fixture: 'true' }, signal)).events ?? []) as Raw[]).map(parseMatch).filter((m) => m.phase !== 'post').sort(byDate)[0] ?? null;
+  parseMatches((await schedule(id, { fixture: 'true' }, signal)).events).filter((m) => m.phase !== 'post').sort(byDate)[0] ?? null;
 
 /** Nombre del país en español a partir del inglés que da la fuente. */
 const UK: Record<string, string> = { England: 'Inglaterra', Scotland: 'Escocia', Wales: 'Gales', 'Northern Ireland': 'Irlanda del Norte', USA: 'Estados Unidos', 'Ivory Coast': 'Costa de Marfil', Türkiye: 'Turquía' };
@@ -275,23 +326,26 @@ export const fetchSquad = async (slug: string, id: string, year?: number, signal
   parseSquad(await get(`/site/v2/sports/soccer/${slug}/teams/${id}/roster`, season(year), signal));
 
 /** Puesto del equipo en cada temporada de su liga que tenga la fuente (hasta 25). */
-export async function fetchHistory(slug: string, id: string, seasons: Standings['seasons'], signal?: AbortSignal): Promise<SeasonResult[]> {
+export async function fetchHistory(slug: string, id: string, seasons: Standings['seasons'], signal?: AbortSignal): Promise<{ rows: SeasonResult[]; missing: number }> {
+  let missing = 0;
   const all = await Promise.all(seasons.slice(1, 26).map(async (s) => {
-    const t = await fetchStandings(slug, s.year, signal).catch(() => null);
+    // Una temporada terminada no cambia: se pide una sola vez.
+    const t = await fetchStandings(slug, s.year, signal, Infinity).catch(() => { missing++; return null; });
     const group = t?.groups.find((g) => g.rows.some((r) => r.id === id));
     const row = group?.rows.find((r) => r.id === id);
     return row?.played ? [{ year: s.year, label: s.label, group: group!.name, groups: t!.groups.length, row }] : [];
   }));
-  return all.flat().sort((a, b) => a.year - b.year);
+  if (missing && missing === all.length) throw new Error('No se pudo cargar ninguna temporada');
+  return { rows: all.flat().sort((a, b) => a.year - b.year), missing };
 }
 
 /** Fecha del próximo partido de una liga, en los próximos tres meses. */
 export async function fetchNextDate(slug: string, signal?: AbortSignal): Promise<string | null> {
   const compact = (d: string) => d.replaceAll('-', '');
   const today = dayKey(new Date());
-  const list = await get(`/leagues/${slug}/events`, { dates: `${compact(today)}-${compact(addDays(today, 90))}`, limit: '1' }, signal, CORE);
+  const list = await get(`/leagues/${slug}/events`, { dates: `${compact(today)}-${compact(addDays(today, 90))}`, limit: '1' }, signal, { base: CORE, fresh: 6 * 3600_000 });
   const id = /events\/(\d+)/.exec(list.items?.[0]?.$ref ?? '')?.[1];
-  return id ? (await get(`/leagues/${slug}/events/${id}`, {}, signal, CORE)).date : null;
+  return id ? (await get(`/leagues/${slug}/events/${id}`, {}, signal, { base: CORE, fresh: 6 * 3600_000 })).date : null;
 }
 
 export function parseSearch(j: Raw): Found {

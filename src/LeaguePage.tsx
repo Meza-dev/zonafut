@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@tessera-system/tessera';
 import { dayKey, fetchLeaders, fetchMonth, type Leader, type Match, type Standings } from './espn';
 import { LEAGUES } from './leagues';
-import { standingsQuery } from './queries';
+import { useKept, useTitle } from './nav';
+import { pollEvery, standingsQuery } from './queries';
 import { toggleLeague, useSettings } from './settings';
 import { BackBar, Crest, Head, Row, Star, State, Tabs } from './ui';
 
@@ -13,10 +13,10 @@ const shiftMonth = (month: string, n: number) => {
 };
 
 function Fixtures({ slug }: { slug: string }) {
-  const [month, setMonth] = useState(() => dayKey(new Date()).slice(0, 7));
+  const [month, setMonth] = useKept('month', () => dayKey(new Date()).slice(0, 7));
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['month', slug, month], queryFn: ({ signal }) => fetchMonth(slug, month, signal),
-    refetchInterval: (q) => (q.state.data?.some((m) => m.phase === 'in') ? 30_000 : false),
+    refetchInterval: (q) => pollEvery(q.state.data ?? [], 30 * 60_000),
   });
   const label = new Date(`${month}-15T12:00`).toLocaleDateString('es', { month: 'long', year: 'numeric' });
   // Primero lo que falta jugar; después los resultados, del más reciente al más antiguo.
@@ -85,10 +85,11 @@ function Tables({ data }: { data: Standings }) {
 }
 
 export function LeaguePage({ slug }: { slug: string }) {
-  const [year, setYear] = useState<number>();
-  const [tab, setTab] = useState<'summary' | 'fixtures' | 'leaders'>('summary');
+  const [year, setYear] = useKept<number | undefined>('year', undefined);
+  const [tab, setTab] = useKept<'summary' | 'fixtures' | 'leaders'>('tab', 'summary');
   const { followed } = useSettings();
   const league = LEAGUES.find((l) => l.slug === slug);
+  useTitle(league?.name);
   const table = useQuery({ ...standingsQuery(slug, year), placeholderData: (prev) => prev });
   const leaders = useQuery({
     queryKey: ['leaders', slug, year], queryFn: ({ signal }) => fetchLeaders(slug, year, signal),
